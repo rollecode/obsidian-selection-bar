@@ -272,7 +272,9 @@ class NotePicker extends SuggestModal {
 
     const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
     el.addClass('selection-bar-note');
-    el.append(drawIcon(frontmatter?.icon ?? frontmatter?.sticker));
+    if (this.settings.showIcons) {
+      el.append(drawIcon(frontmatter?.icon ?? frontmatter?.sticker));
+    }
     const body = el.createDiv({ cls: 'selection-bar-note-body' });
     drawMarked(body.createDiv(), file.extension === 'md' ? file.basename : file.name, this.stems);
     body.createDiv({ cls: 'selection-bar-meta', text: this.describe(note, frontmatter).join(' · ') });
@@ -416,7 +418,18 @@ class SelectionBarSettings extends PluginSettingTab {
   }
 
   display() {
-    this.containerEl.empty();
+    const { containerEl, plugin } = this;
+    containerEl.empty();
+
+    new Setting(containerEl)
+      .setName('Icons in the note picker')
+      .setDesc('Show an icon beside each note: its own icon property, or a file icon.')
+      .addToggle((toggle) =>
+        toggle.setValue(plugin.settings.showIcons).onChange((value) => {
+          plugin.settings.showIcons = value;
+          return plugin.saveData(plugin.settings);
+        }),
+      );
     this.addFolders('lastFolders', 'Folders listed last', 'Old archives, for example. Their notes come after other notes that match about as well.');
     this.addFolders('nameOnlyFolders', 'Folders searched by name only', 'For folders with a lot of text. The picker reads the text of other notes when it opens.');
   }
@@ -437,7 +450,7 @@ class SelectionBarSettings extends PluginSettingTab {
 
 module.exports = class SelectionBarPlugin extends Plugin {
   async onload() {
-    this.settings = { lastFolders: [], nameOnlyFolders: [], ...(await this.loadData()) };
+    this.settings = { showIcons: false, lastFolders: [], nameOnlyFolders: [], ...(await this.loadData()) };
     this.addSettingTab(new SelectionBarSettings(this.app, this));
 
     for (const [name, shapes] of Object.entries(LINK_ICONS)) {

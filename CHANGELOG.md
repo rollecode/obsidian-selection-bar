@@ -1,3 +1,7 @@
+### 1.1.0: 2026-12-15
+
+* Add setting for note picker icons, off by default
+
 ### 1.0.2: 2026-12-15
 
 * Add space between lines in note picker
