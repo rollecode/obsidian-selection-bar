@@ -1,3 +1,7 @@
+### 1.0.2: 2026-12-15
+
+* Add space between lines in note picker
+
 ### 1.0.1: 2026-12-15
 
 * Fix note picker needing 2 clicks to close
