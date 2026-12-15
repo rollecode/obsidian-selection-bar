@@ -1,0 +1,29 @@
+---
+name: Release
+
+"on":
+  push:
+    branches: [main]
+    paths:
+      - 'CHANGELOG.md'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Obsidian looks for a tag that equals the manifest version, without a "v".
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(jq -r .version manifest.json)
+          grep -m1 '^### ' CHANGELOG.md | grep -qF "### $VERSION:"
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            exit 0
+          fi
+          awk '/^### [0-9]/{if(p) exit; p=1; next} p' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" main.js manifest.json styles.css

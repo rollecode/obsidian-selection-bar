@@ -1,0 +1,105 @@
+.cm-tooltip:has(> .selection-bar) {
+  border: 0;
+  background: none;
+}
+
+/* Black in light and dark themes. Override the variables in a CSS snippet. */
+body {
+  --selection-bar-background: #000;
+  --selection-bar-color: #a7a9b0;
+  --selection-bar-color-active: #fff;
+  --selection-bar-hover: rgb(255 255 255 / 0.1);
+}
+
+.selection-bar,
+.cm-tooltip.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--selection-bar-background);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  z-index: var(--layer-menu);
+}
+
+.selection-bar .clickable-icon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--selection-bar-color);
+  --icon-size: 16px;
+}
+
+.selection-bar .clickable-icon:hover,
+.selection-bar .clickable-icon.is-active {
+  background: var(--selection-bar-hover);
+  color: var(--selection-bar-color-active);
+}
+
+.selection-bar .clickable-icon:active {
+  transform: scale(0.92);
+}
+
+.selection-bar-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--selection-bar-hover);
+}
+
+.selection-bar-picker .prompt-input-container {
+  display: flex;
+  align-items: center;
+}
+
+.selection-bar-search {
+  display: flex;
+  order: -1;
+  margin-inline-start: var(--size-4-4);
+  color: var(--text-muted);
+}
+
+.selection-bar-section {
+  padding: var(--size-4-3) var(--size-4-4) var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.suggestion-item.selection-bar-note {
+  display: flex;
+  align-items: start;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-4);
+}
+
+.selection-bar-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-4-4);
+  height: calc(1em * var(--line-height-normal));
+  color: var(--text-muted);
+  --icon-size: var(--icon-xs);
+}
+
+.selection-bar-note-body {
+  min-width: 0;
+}
+
+.selection-bar-meta,
+.selection-bar-excerpt {
+  overflow: hidden;
+  min-height: 1lh;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selection-bar-excerpt {
+  color: var(--text-faint);
+}

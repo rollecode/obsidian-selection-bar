@@ -1,0 +1,10 @@
+{
+  "id": "selection-bar",
+  "name": "Selection Bar",
+  "version": "1.0.0",
+  "minAppVersion": "1.7.2",
+  "description": "Format selected text and link it to the right note from a small toolbar, with a note picker that searches names and text.",
+  "author": "Rolle Laukkarinen",
+  "authorUrl": "https://github.com/rollecode",
+  "isDesktopOnly": true
+}
