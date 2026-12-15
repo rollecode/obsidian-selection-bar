@@ -1,7 +1,7 @@
 <h1>✏️ Selection Bar</h1>
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.0-7c5cfc?style=for-the-badge" alt="Version 1.1.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.0-7c5cfc?style=for-the-badge" alt="Version 1.2.0"></a>
   <img src="https://img.shields.io/badge/Obsidian-483699?style=for-the-badge&logo=obsidian&logoColor=white" alt="Obsidian">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
   <img src="https://img.shields.io/badge/dependencies-0-333333?style=for-the-badge" alt="No dependencies">
@@ -53,6 +53,7 @@ Makes a note named after the selection in the current note's folder and links to
 ## Settings
 
 - **Icons in the note picker**: off by default. Shows a note's `icon` property, or a file icon
+- **Notes that never count as new**: for notes that another app or a script rewrites, such as `CHANGELOG.md`
 - **Folders listed last**: old archives, for example
 - **Folders searched by name only**: for folders with a lot of text
 

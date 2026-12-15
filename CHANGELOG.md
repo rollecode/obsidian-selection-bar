@@ -1,3 +1,7 @@
+### 1.2.0: 2026-12-15
+
+* Add setting for notes that never count as new
+
 ### 1.1.0: 2026-12-15
 
 * Add setting for note picker icons, off by default

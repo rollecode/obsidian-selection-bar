@@ -13,7 +13,10 @@ const NOW = Date.UTC(2026, 5, 15);
 
 const note = (path, daysOld) => {
   const ctime = NOW - daysOld * DAY;
-  return describeNote({ path, basename: path.split('/').pop().replace('.md', ''), stat: { ctime, mtime: ctime } }, ['Archive']);
+  return describeNote({ path, basename: path.split('/').pop().replace('.md', ''), stat: { ctime, mtime: ctime } }, {
+    lastFolders: ['Archive'],
+    neverNew: ['Log.md'],
+  });
 };
 const first = (notes, query, line = '', texts = {}) =>
   rankNotes(notes, query, toWords(line), new Map(Object.entries(texts)), NOW)[0]?.file.path;
@@ -21,6 +24,11 @@ const first = (notes, query, line = '', texts = {}) =>
 test('a new note with the word in its text beats an old one with it in the name', () => {
   const notes = [note('Old transcription.md', 400), note('Daily.md', 0)];
   assert.equal(first(notes, 'transcription', '', { 'Daily.md': '## transcript' }), 'Daily.md');
+});
+
+test('a note that never counts as new does not win by its creation time', () => {
+  const texts = { 'Log.md': 'alex', 'Weekly.md': 'alex' };
+  assert.equal(first([note('Log.md', 0), note('Weekly.md', 5)], 'alex', '', texts), 'Weekly.md');
 });
 
 test('an exact name wins however old it is', () => {

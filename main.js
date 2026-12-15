@@ -81,7 +81,7 @@ function findStem(text, stem) {
 
 const isUnder = (file, folders) => folders.some((folder) => file.path.startsWith(`${folder}/`));
 
-function describeNote(file, lastFolders) {
+function describeNote(file, { lastFolders, neverNew }) {
   const dated = nameDate(file.basename);
   // Bulk copies reset file times, so a clearly older date in the name is the note's real date.
   const isOlder = dated !== null && file.stat.ctime - dated > 2 * DAY;
@@ -91,6 +91,7 @@ function describeNote(file, lastFolders) {
     dated: isOlder ? dated : null,
     date: isOlder ? dated : file.stat.ctime,
     isArchive: isUnder(file, lastFolders),
+    isNeverNew: neverNew.includes(file.path),
   };
 }
 
@@ -108,7 +109,7 @@ function scoreNote(note, words, context, text, now) {
   const shared = context.filter((word) => wordScore(word, note.words) >= 0.9).length;
   const score =
     match +
-    halving((now - note.file.stat.ctime) / DAY, 1) * NEW_WEIGHT +
+    (note.isNeverNew ? 0 : halving((now - note.file.stat.ctime) / DAY, 1) * NEW_WEIGHT) +
     Math.min(1, shared / 2) * CONTEXT_WEIGHT -
     (note.isArchive ? ARCHIVE_PENALTY : 0);
   return { ...note, score, isTextHit: inName === 0 };
@@ -135,7 +136,7 @@ function rankNotes(notes, query, context, texts, now = Date.now()) {
 }
 
 const newestNotes = (notes) =>
-  notes.filter((note) => !note.isArchive).sort((a, b) => b.file.stat.ctime - a.file.stat.ctime);
+  notes.filter((note) => !note.isArchive && !note.isNeverNew).sort((a, b) => b.file.stat.ctime - a.file.stat.ctime);
 
 const inSection = (section, notes) => notes.map((note, i) => ({ ...note, section: i === 0 ? section : null }));
 
@@ -200,7 +201,7 @@ class NotePicker extends SuggestModal {
     this.notes = app.vault
       .getFiles()
       .filter((file) => LINKABLE.has(file.extension) && file.path !== source && !app.metadataCache.isUserIgnored(file.path))
-      .map((file) => describeNote(file, settings.lastFolders));
+      .map((file) => describeNote(file, settings));
   }
 
   onOpen() {
@@ -283,11 +284,13 @@ class NotePicker extends SuggestModal {
     }
   }
 
-  describe({ file, dated }, frontmatter) {
+  describe({ file, dated, isNeverNew }, frontmatter) {
     const { ctime, mtime } = file.stat;
     const ago = (time) => moment(time).fromNow();
-    const facts = dated ? [`Dated ${ago(dated)}`, `added ${ago(ctime)}`] : [`Created ${ago(ctime)}`];
-    if (mtime - ctime > MINUTE) {
+    let facts = dated ? [`Dated ${ago(dated)}`, `added ${ago(ctime)}`] : [`Created ${ago(ctime)}`];
+    if (isNeverNew) {
+      facts = [`Modified ${ago(mtime)}`];
+    } else if (mtime - ctime > MINUTE) {
       facts.push(`modified ${ago(mtime)}`);
     }
     if (!file.parent.isRoot()) {
@@ -409,7 +412,7 @@ class SelectionBar {
   }
 }
 
-const toFolders = (text) => text.split('\n').map((line) => line.trim().replace(/^\/+|\/+$/g, '')).filter(Boolean);
+const toPaths = (text) => text.split('\n').map((line) => line.trim().replace(/^\/+|\/+$/g, '')).filter(Boolean);
 
 class SelectionBarSettings extends PluginSettingTab {
   constructor(app, plugin) {
@@ -430,18 +433,19 @@ class SelectionBarSettings extends PluginSettingTab {
           return plugin.saveData(plugin.settings);
         }),
       );
-    this.addFolders('lastFolders', 'Folders listed last', 'Old archives, for example. Their notes come after other notes that match about as well.');
-    this.addFolders('nameOnlyFolders', 'Folders searched by name only', 'For folders with a lot of text. The picker reads the text of other notes when it opens.');
+    this.addPaths('neverNew', 'Notes that never count as new', 'For notes that another app or a script rewrites, which gives them a new creation date.');
+    this.addPaths('lastFolders', 'Folders listed last', 'Old archives, for example. Their notes come after other notes that match about as well.');
+    this.addPaths('nameOnlyFolders', 'Folders searched by name only', 'For folders with a lot of text. The picker reads the text of other notes when it opens.');
   }
 
-  addFolders(key, name, description) {
+  addPaths(key, name, description) {
     const { settings } = this.plugin;
     new Setting(this.containerEl)
       .setName(name)
       .setDesc(`${description} One path per line.`)
       .addTextArea((area) =>
         area.setValue(settings[key].join('\n')).onChange((text) => {
-          settings[key] = toFolders(text);
+          settings[key] = toPaths(text);
           return this.plugin.saveData(settings);
         }),
       );
@@ -450,7 +454,7 @@ class SelectionBarSettings extends PluginSettingTab {
 
 module.exports = class SelectionBarPlugin extends Plugin {
   async onload() {
-    this.settings = { showIcons: false, lastFolders: [], nameOnlyFolders: [], ...(await this.loadData()) };
+    this.settings = { showIcons: false, neverNew: [], lastFolders: [], nameOnlyFolders: [], ...(await this.loadData()) };
     this.addSettingTab(new SelectionBarSettings(this.app, this));
 
     for (const [name, shapes] of Object.entries(LINK_ICONS)) {
