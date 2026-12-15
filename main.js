@@ -181,6 +181,15 @@ class NotePicker extends SuggestModal {
     this.emptyStateText = 'No notes found';
     this.modalEl.addClass('selection-bar-picker');
     setIcon(this.modalEl.querySelector('.prompt-input-container').createSpan({ cls: 'selection-bar-search' }), 'lucide-search');
+    // Obsidian's × empties a filled field first, and this one opens filled.
+    this.modalEl.querySelector('.search-input-clear-button')?.addEventListener(
+      'click',
+      (event) => {
+        event.stopImmediatePropagation();
+        this.close();
+      },
+      { capture: true },
+    );
     this.setPlaceholder('Search for notes...');
     this.setInstructions([
       { command: '↑↓', purpose: 'to navigate' },

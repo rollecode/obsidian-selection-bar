@@ -1,3 +1,7 @@
+### 1.0.1: 2026-12-15
+
+* Fix note picker needing 2 clicks to close
+
 ### 1.0.0: 2026-12-15
 
 * Add toolbar for selected text
