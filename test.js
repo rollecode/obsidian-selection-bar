@@ -3,10 +3,10 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 
 // main.js has no build step, so its functions are read out of it with Obsidian stubbed.
-const NAMES = 'rankNotes, toWords, describeNote, noteName';
-const stubs = { obsidian: { Plugin: Object, PluginSettingTab: Object, SuggestModal: Object, prepareFuzzySearch: () => () => null } };
+const NAMES = 'rankNotes, toWords, describeNote, noteName, listActions, findActions, calloutText';
+const stubs = { obsidian: { Plugin: Object, PluginSettingTab: Object, SuggestModal: Object, EditorSuggest: Object, prepareFuzzySearch: () => () => null } };
 const source = `${readFileSync(`${__dirname}/main.js`, 'utf8')}\nreturn { ${NAMES} };`;
-const { rankNotes, toWords, describeNote, noteName } = new Function('require', 'module', source)((name) => stubs[name] ?? {}, {});
+const { rankNotes, toWords, describeNote, noteName, listActions, findActions, calloutText } = new Function('require', 'module', source)((name) => stubs[name] ?? {}, {});
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 5, 15);
@@ -50,4 +50,21 @@ test('a day-first date in the name is not read month-first', () => {
 
 test('characters that break links are left out of new note names', () => {
   assert.equal(noteName('What: is [[this]] / that?'), 'What is this that');
+});
+
+const actions = listActions({ app: {} }, ['NOTE', 'TIP', 'WARNING']);
+const ids = (query) => findActions(actions, query).map(({ id }) => id);
+
+test('a short slash name finds its action first', () => {
+  assert.equal(ids('b')[0], 'bold');
+  assert.equal(ids('s')[0], 'strikethrough');
+});
+
+test('/callout lists every callout type', () => {
+  assert.deepEqual(ids('callout'), ['callout-note', 'callout-tip', 'callout-warning']);
+});
+
+test('a callout wraps each selected line', () => {
+  assert.equal(calloutText('NOTE', 'one\ntwo'), '> [!NOTE]\n> one\n> two');
+  assert.equal(calloutText('TIP', ''), '> [!TIP]\n> ');
 });

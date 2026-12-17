@@ -106,3 +106,16 @@ body {
 .selection-bar-excerpt {
   color: var(--text-faint);
 }
+
+.suggestion-item.selection-bar-slash {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.selection-bar-slash-name {
+  margin-inline-start: auto;
+  padding-inline-start: var(--size-4-6);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}

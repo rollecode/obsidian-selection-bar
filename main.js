@@ -1,15 +1,32 @@
-const { Plugin, PluginSettingTab, Setting, SuggestModal, addIcon, moment, prepareFuzzySearch, setIcon } = require('obsidian');
+const { EditorSuggest, Plugin, PluginSettingTab, Setting, SuggestModal, addIcon, moment, prepareFuzzySearch, setIcon } = require('obsidian');
 const { syntaxTree } = require('@codemirror/language');
 const { StateField } = require('@codemirror/state');
 const { showTooltip } = require('@codemirror/view');
 
-// "mark" is the syntax node name that shows the button as active.
+// "mark" is the syntax node name that shows the button as active. "names" are typed after a slash.
 const FORMATS = [
-  { label: 'Bold', icon: 'lucide-bold', command: 'editor:toggle-bold', mark: 'strong' },
-  { label: 'Italic', icon: 'lucide-italic', command: 'editor:toggle-italics', mark: 'em' },
-  { label: 'Strikethrough', icon: 'lucide-strikethrough', command: 'editor:toggle-strikethrough', mark: 'strikethrough' },
-  { label: 'Code', icon: 'lucide-code', command: 'editor:toggle-code', mark: 'inline-code' },
+  { id: 'bold', label: 'Bold', icon: 'lucide-bold', command: 'editor:toggle-bold', mark: 'strong', names: ['b', 'bold'] },
+  { id: 'italic', label: 'Italic', icon: 'lucide-italic', command: 'editor:toggle-italics', mark: 'em', names: ['i', 'italic'] },
+  {
+    id: 'strikethrough',
+    label: 'Strikethrough',
+    icon: 'lucide-strikethrough',
+    command: 'editor:toggle-strikethrough',
+    mark: 'strikethrough',
+    names: ['s', 'strike', 'strikethrough'],
+  },
+  { id: 'code', label: 'Code', icon: 'lucide-code', command: 'editor:toggle-code', mark: 'inline-code', names: ['c', 'code'] },
 ];
+const CALLOUT_ICONS = {
+  note: 'lucide-pencil',
+  info: 'lucide-info',
+  tip: 'lucide-flame',
+  warning: 'lucide-alert-triangle',
+  danger: 'lucide-zap',
+  question: 'lucide-help-circle',
+};
+const DEFAULT_CALLOUTS = ['NOTE', 'TIP', 'WARNING'];
+const SLASH = /(?:^|\s)\/([\p{L}\p{N}-]*)$/u;
 const LINKABLE = new Set(['md', 'canvas', 'base', 'pdf']);
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -319,10 +336,70 @@ class NotePicker extends SuggestModal {
 }
 
 // Formatting buttons above selected text.
+// Everything the toolbar and the slash menu can do, in toolbar order. A divider goes between groups.
+function listActions(bar, callouts) {
+  return [
+    ...FORMATS.map((format) => ({ ...format, group: 'format', run: () => bar.app.commands.executeCommandById(format.command) })),
+    { id: 'link', label: 'Link', icon: 'selection-bar-link', group: 'format', names: ['link', 'url'], run: (editor) => bar.insertUrlLink(editor) },
+    {
+      id: 'note-link',
+      label: 'Link to note',
+      icon: 'selection-bar-note-link',
+      group: 'note',
+      names: ['ln', 'note', 'linkto'],
+      run: (editor) => bar.pickNote(editor),
+    },
+    {
+      id: 'new-note',
+      label: 'New note',
+      icon: 'lucide-file-plus',
+      group: 'note',
+      names: ['new', 'newnote'],
+      needsText: true,
+      run: (editor) => bar.createNote(editor),
+    },
+    ...callouts.map((type) => ({
+      id: `callout-${type.toLowerCase()}`,
+      label: `Callout: ${type.charAt(0) + type.slice(1).toLowerCase()}`,
+      icon: CALLOUT_ICONS[type.toLowerCase()] ?? 'lucide-quote',
+      group: 'callout',
+      names: ['callout', type.toLowerCase()],
+      run: (editor) => bar.insertCallout(editor, type),
+    })),
+  ];
+}
+
+// Exact names first, then names and labels that start with what was typed.
+function findActions(actions, query) {
+  const typed = query.toLowerCase();
+  const score = ({ names, label }) => {
+    if (names.includes(typed)) {
+      return 2;
+    }
+    const words = [...names, ...label.toLowerCase().split(/[\s:]+/)];
+    return words.some((word) => word.startsWith(typed)) ? 1 : 0;
+  };
+  return actions
+    .map((action) => ({ action, rank: score(action) }))
+    .filter(({ rank }) => rank > 0)
+    .sort((a, b) => b.rank - a.rank)
+    .map(({ action }) => action);
+}
+
+function calloutText(type, text) {
+  const body = text ? text.split('\n').map((line) => `> ${line}`.trimEnd()) : ['> '];
+  return [`> [!${type}]`, ...body].join('\n');
+}
+
+// Buttons above selected text.
 class SelectionBar {
   constructor(app, settings) {
     this.app = app;
     this.settings = settings;
+  }
+
+  actions() {
+    return listActions(this, this.settings.callouts);
   }
 
   extension() {
@@ -347,46 +424,64 @@ class SelectionBar {
     bar.addEventListener('mousedown', (event) => event.preventDefault());
 
     const marks = syntaxTree(view.state).resolveInner(view.state.selection.main.from, 1).name.split('_');
-    for (const { label, icon, command, mark } of FORMATS) {
-      const button = this.addButton(bar, label, icon, () => this.app.commands.executeCommandById(command));
-      button.toggleClass('is-active', marks.includes(mark));
-    }
-    this.addButton(bar, 'Link', 'selection-bar-link', () => this.insertUrlLink(view));
-    bar.createDiv({ cls: 'selection-bar-divider' });
-    this.addButton(bar, 'Link to note', 'selection-bar-note-link', () => this.pickNote(view));
-    this.addButton(bar, 'New note', 'lucide-file-plus', () => this.createNote(view));
+    const shown = this.actions().filter(({ id }) => !this.settings.hiddenButtons.includes(id));
+    shown.forEach((action, index) => {
+      if (index > 0 && action.group !== shown[index - 1].group) {
+        bar.createDiv({ cls: 'selection-bar-divider' });
+      }
+      const button = bar.createDiv({ cls: 'clickable-icon', attr: { 'aria-label': action.label } });
+      setIcon(button, action.icon);
+      button.toggleClass('is-active', Boolean(action.mark) && marks.includes(action.mark));
+      button.addEventListener('click', () => {
+        const editor = this.app.workspace.activeEditor?.editor;
+        if (editor) {
+          action.run(editor);
+        }
+      });
+    });
     return bar;
   }
 
-  addButton(bar, label, icon, onClick) {
-    const button = bar.createDiv({ cls: 'clickable-icon', attr: { 'aria-label': label } });
-    setIcon(button, icon);
-    button.addEventListener('click', onClick);
-    return button;
+  insertUrlLink(editor) {
+    const from = editor.getCursor('from');
+    const insert = `[${editor.getSelection()}]()`;
+    editor.replaceSelection(insert);
+    editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + insert.length - 1));
+    editor.focus();
   }
 
-  insertUrlLink(view) {
-    const { from, to } = view.state.selection.main;
-    const insert = `[${view.state.sliceDoc(from, to)}]()`;
-    view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length - 1 } });
-    view.focus();
+  // A selection becomes a callout of its whole lines; without one, the callout starts on a new line.
+  insertCallout(editor, type) {
+    let from = editor.getCursor('from');
+    let to = editor.getCursor('to');
+    let lead = from.ch > 0 ? '\n' : '';
+    if (editor.somethingSelected()) {
+      from = { line: from.line, ch: 0 };
+      to = { line: to.line, ch: editor.getLine(to.line).length };
+      lead = '';
+    }
+    const insert = lead + calloutText(type, editor.getRange(from, to));
+    editor.replaceRange(insert, from, to);
+    editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + insert.length));
+    editor.focus();
   }
 
-  pickNote(view) {
-    const { from, to } = view.state.selection.main;
-    const text = view.state.sliceDoc(from, to);
-    const line = view.state.doc.lineAt(from);
+  pickNote(editor) {
+    const from = editor.getCursor('from');
+    const to = editor.getCursor('to');
+    const text = editor.getRange(from, to);
     new NotePicker(this.app, this.settings, {
       query: text.replace(/\s+/g, ' ').trim(),
-      context: toWords(line.text.replace(text, ' ')).filter((word) => word.length >= MIN_STEM),
+      context: toWords(editor.getLine(from.line).replace(text, ' ')).filter((word) => word.length >= MIN_STEM),
       source: this.app.workspace.getActiveFile()?.path ?? '',
-      onPick: (file) => this.linkTo(view, { from, to, text }, file),
+      onPick: (file) => this.linkTo(editor, { from, to, text }, file),
     }).open();
   }
 
-  async createNote(view) {
-    const { from, to } = view.state.selection.main;
-    const text = view.state.sliceDoc(from, to);
+  async createNote(editor) {
+    const from = editor.getCursor('from');
+    const to = editor.getCursor('to');
+    const text = editor.getRange(from, to);
     const name = noteName(text);
     if (!name) {
       return;
@@ -395,24 +490,63 @@ class SelectionBar {
     const folder = this.app.workspace.getActiveFile()?.parent ?? this.app.vault.getRoot();
     const path = folder.isRoot() ? `${name}.md` : `${folder.path}/${name}.md`;
     const file = this.app.vault.getFileByPath(path) ?? (await this.app.vault.create(path, ''));
-    this.linkTo(view, { from, to, text }, file);
+    this.linkTo(editor, { from, to, text }, file);
   }
 
-  linkTo(view, { from, to, text }, file) {
+  linkTo(editor, { from, to, text }, file) {
     // Sync or another pane may have changed the text while the picker was open.
-    if (view.state.sliceDoc(from, to) !== text) {
+    if (editor.getRange(from, to) !== text) {
       return;
     }
 
     const source = this.app.workspace.getActiveFile()?.path ?? '';
-    const alias = text === file.basename ? undefined : text.replace(/\s+/g, ' ');
+    const alias = !text || text === file.basename ? undefined : text.replace(/\s+/g, ' ');
     const insert = this.app.fileManager.generateMarkdownLink(file, source, '', alias);
-    view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
-    view.focus();
+    editor.replaceRange(insert, from, to);
+    editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + insert.length));
+    editor.focus();
+  }
+}
+
+// The same actions after a slash: "/b", "/bold", "/callout".
+class SlashMenu extends EditorSuggest {
+  constructor(app, bar) {
+    super(app);
+    this.bar = bar;
+  }
+
+  onTrigger(cursor, editor) {
+    const match = editor.getLine(cursor.line).slice(0, cursor.ch).match(SLASH);
+    if (!this.bar.settings.slashCommands || !match) {
+      return null;
+    }
+    return { start: { line: cursor.line, ch: cursor.ch - match[1].length - 1 }, end: cursor, query: match[1] };
+  }
+
+  getSuggestions({ query }) {
+    return findActions(
+      this.bar.actions().filter(({ needsText }) => !needsText),
+      query,
+    );
+  }
+
+  renderSuggestion(action, el) {
+    el.addClass('selection-bar-slash');
+    setIcon(el.createSpan({ cls: 'selection-bar-icon' }), action.icon);
+    el.createSpan({ text: action.label });
+    el.createSpan({ cls: 'selection-bar-slash-name', text: `/${action.names[0]}` });
+  }
+
+  selectSuggestion(action) {
+    const { editor, start, end } = this.context;
+    editor.replaceRange('', start, end);
+    editor.setCursor(start);
+    action.run(editor);
   }
 }
 
 const toPaths = (text) => text.split('\n').map((line) => line.trim().replace(/^\/+|\/+$/g, '')).filter(Boolean);
+const toTypes = (text) => text.split(/[\s,]+/).map((type) => type.replace(/[^\p{L}\p{N}-]/gu, '').toUpperCase()).filter(Boolean);
 
 class SelectionBarSettings extends PluginSettingTab {
   constructor(app, plugin) {
@@ -422,20 +556,57 @@ class SelectionBarSettings extends PluginSettingTab {
 
   display() {
     const { containerEl, plugin } = this;
+    const { settings } = plugin;
     containerEl.empty();
 
+    this.addToggle('slashCommands', 'Slash commands', 'Type / and a name, such as /b or /callout, to run a toolbar action.');
     new Setting(containerEl)
-      .setName('Icons in the note picker')
-      .setDesc('Show an icon beside each note: its own icon property, or a file icon.')
-      .addToggle((toggle) =>
-        toggle.setValue(plugin.settings.showIcons).onChange((value) => {
-          plugin.settings.showIcons = value;
-          return plugin.saveData(plugin.settings);
+      .setName('Callout types')
+      .setDesc('One per line, such as NOTE, TIP or WARNING. Each gets a toolbar button and a slash command.')
+      .addTextArea((area) =>
+        area.setValue(settings.callouts.join('\n')).onChange(async (text) => {
+          settings.callouts = toTypes(text);
+          await plugin.saveData(settings);
+        }),
+      )
+      .addExtraButton((button) =>
+        button
+          .setIcon('refresh-cw')
+          .setTooltip('Show the new types in the list below')
+          .onClick(() => this.display()),
+      );
+
+    new Setting(containerEl).setName('Toolbar').setHeading();
+    for (const { id, label } of plugin.bar.actions()) {
+      new Setting(containerEl).setName(label).addToggle((toggle) =>
+        toggle.setValue(!settings.hiddenButtons.includes(id)).onChange((isShown) => {
+          settings.hiddenButtons = settings.hiddenButtons.filter((hidden) => hidden !== id);
+          if (!isShown) {
+            settings.hiddenButtons.push(id);
+          }
+          return plugin.saveData(settings);
         }),
       );
+    }
+
+    new Setting(containerEl).setName('Note picker').setHeading();
+    this.addToggle('showIcons', 'Icons', 'Show an icon beside each note: its own icon property, or a file icon.');
     this.addPaths('neverNew', 'Notes that never count as new', 'For notes that another app or a script rewrites, which gives them a new creation date.');
     this.addPaths('lastFolders', 'Folders listed last', 'Old archives, for example. Their notes come after other notes that match about as well.');
     this.addPaths('nameOnlyFolders', 'Folders searched by name only', 'For folders with a lot of text. The picker reads the text of other notes when it opens.');
+  }
+
+  addToggle(key, name, description) {
+    const { settings } = this.plugin;
+    new Setting(this.containerEl)
+      .setName(name)
+      .setDesc(description)
+      .addToggle((toggle) =>
+        toggle.setValue(settings[key]).onChange((value) => {
+          settings[key] = value;
+          return this.plugin.saveData(settings);
+        }),
+      );
   }
 
   addPaths(key, name, description) {
@@ -452,14 +623,26 @@ class SelectionBarSettings extends PluginSettingTab {
   }
 }
 
+const DEFAULTS = {
+  slashCommands: true,
+  callouts: DEFAULT_CALLOUTS,
+  hiddenButtons: [],
+  showIcons: false,
+  neverNew: [],
+  lastFolders: [],
+  nameOnlyFolders: [],
+};
+
 module.exports = class SelectionBarPlugin extends Plugin {
   async onload() {
-    this.settings = { showIcons: false, neverNew: [], lastFolders: [], nameOnlyFolders: [], ...(await this.loadData()) };
+    this.settings = { ...DEFAULTS, ...(await this.loadData()) };
+    this.bar = new SelectionBar(this.app, this.settings);
     this.addSettingTab(new SelectionBarSettings(this.app, this));
 
     for (const [name, shapes] of Object.entries(LINK_ICONS)) {
       addIcon(name, `<g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-width="2">${shapes}</g>`);
     }
-    this.registerEditorExtension(new SelectionBar(this.app, this.settings).extension());
+    this.registerEditorExtension(this.bar.extension());
+    this.registerEditorSuggest(new SlashMenu(this.app, this.bar));
   }
 };

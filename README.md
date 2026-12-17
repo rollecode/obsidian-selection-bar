@@ -1,17 +1,17 @@
 <h1>✏️ Selection Bar</h1>
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.0-7c5cfc?style=for-the-badge" alt="Version 1.2.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.3.0-7c5cfc?style=for-the-badge" alt="Version 1.3.0"></a>
   <img src="https://img.shields.io/badge/Obsidian-483699?style=for-the-badge&logo=obsidian&logoColor=white" alt="Obsidian">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
   <img src="https://img.shields.io/badge/dependencies-0-333333?style=for-the-badge" alt="No dependencies">
 </p>
 
 <p>
-  <b>Format selected text and link it to the right note, from a small toolbar.</b>
+  <b>Format selected text, add callouts and link to the right note, from a small toolbar or a slash command.</b>
 </p>
 
-<img src="docs/toolbar.png" width="680" alt="A black toolbar above the selected word transcription, with buttons for bold, italic, strikethrough, code, link, link to note and new note">
+<img src="docs/toolbar.png" width="680" alt="A black toolbar above the selected word transcription, with buttons for bold, italic, strikethrough, code, link, link to note, new note and 3 callouts">
 
 Select text and a toolbar opens above it. The main button is Link to note: it finds the note you mean, also when the selected word is only in the note's text, and turns the selection into a link.
 
@@ -50,8 +50,21 @@ Word endings can differ, so `transcription` finds `Transcript`. Type to search f
 
 Makes a note named after the selection in the current note's folder and links to it.
 
+### 💬 Callouts
+
+Turns the selected lines into a callout, such as `> [!NOTE]`. NOTE, TIP and WARNING are there by default, and the types are a setting.
+
+### ⌨️ Slash commands
+
+<img src="docs/slash.png" width="420" alt="Typing /callout lists the 3 callout types">
+
+Type `/` and a name to do the same without selecting anything first: `/b` or `/bold`, `/i`, `/s`, `/c`, `/link`, `/ln` for link to note, and `/callout` or the type, such as `/tip`. Enter picks the first match. Obsidian's own Slash commands core plugin also opens on `/`, so turn off one of the two.
+
 ## Settings
 
+- **Slash commands**: on by default
+- **Callout types**: one per line
+- **Toolbar**: which buttons the toolbar shows
 - **Icons in the note picker**: off by default. Shows a note's `icon` property, or a file icon
 - **Notes that never count as new**: for notes that another app or a script rewrites, such as `CHANGELOG.md`
 - **Folders listed last**: old archives, for example

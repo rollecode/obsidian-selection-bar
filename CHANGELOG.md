@@ -1,3 +1,9 @@
+### 1.3.0: 2026-12-17
+
+* Add slash commands for toolbar actions
+* Add callout buttons with configurable types
+* Add setting to choose toolbar buttons
+
 ### 1.2.0: 2026-12-15
 
 * Add setting for notes that never count as new
