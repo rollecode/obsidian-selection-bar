@@ -1,3 +1,7 @@
+### 1.3.1: 2026-12-17
+
+* Match slash menu style to the toolbar
+
 ### 1.3.0: 2026-12-17
 
 * Add slash commands for toolbar actions

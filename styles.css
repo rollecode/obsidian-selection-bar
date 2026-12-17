@@ -107,15 +107,44 @@ body {
   color: var(--text-faint);
 }
 
+/* The slash menu looks like the toolbar. */
+.suggestion-container:has(.selection-bar-slash) {
+  min-width: 200px;
+  padding: 4px;
+  border: none;
+  border-radius: 12px;
+  background: var(--selection-bar-background);
+  box-shadow: var(--shadow-l);
+}
+
+.suggestion-container:has(.selection-bar-slash) .suggestion {
+  padding: 0;
+}
+
 .suggestion-item.selection-bar-slash {
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
+  height: 30px;
+  padding: 0 var(--size-4-2);
+  border-radius: 8px;
+  color: var(--selection-bar-color);
+  font-size: var(--font-ui-small);
+  --icon-size: 16px;
+}
+
+.suggestion-item.selection-bar-slash.is-selected {
+  background: var(--selection-bar-hover);
+  color: var(--selection-bar-color-active);
+}
+
+.selection-bar-slash .selection-bar-icon {
+  display: flex;
 }
 
 .selection-bar-slash-name {
   margin-inline-start: auto;
-  padding-inline-start: var(--size-4-6);
-  color: var(--text-faint);
+  padding-inline-start: var(--size-4-4);
+  opacity: 0.6;
   font-size: var(--font-ui-smaller);
 }
