@@ -1,4 +1,4 @@
-const { EditorSuggest, Plugin, PluginSettingTab, Setting, SuggestModal, addIcon, moment, prepareFuzzySearch, setIcon } = require('obsidian');
+const { EditorSuggest, Platform, Plugin, PluginSettingTab, Setting, SuggestModal, addIcon, moment, prepareFuzzySearch, setIcon } = require('obsidian');
 const { syntaxTree } = require('@codemirror/language');
 const { StateField } = require('@codemirror/state');
 const { showTooltip } = require('@codemirror/view');
@@ -198,7 +198,10 @@ class NotePicker extends SuggestModal {
     this.linked = app.metadataCache.resolvedLinks[source] ?? {};
     this.emptyStateText = 'No notes found';
     this.modalEl.addClass('selection-bar-picker');
-    setIcon(this.modalEl.querySelector('.prompt-input-container').createSpan({ cls: 'selection-bar-search' }), 'lucide-search');
+    const field = this.modalEl.querySelector('.prompt-input-container');
+    if (field) {
+      setIcon(field.createSpan({ cls: 'selection-bar-search' }), 'lucide-search');
+    }
     // Obsidian's × empties a filled field first, and this one opens filled.
     this.modalEl.querySelector('.search-input-clear-button')?.addEventListener(
       'click',
@@ -226,7 +229,10 @@ class NotePicker extends SuggestModal {
     this.inputEl.value = this.query;
     this.inputEl.select();
     this.updateSuggestions();
-    this.loadTexts();
+    // A phone has too little memory for the text of a large vault, so it searches names only.
+    if (!Platform.isMobile) {
+      this.loadTexts();
+    }
   }
 
   onClose() {
@@ -642,7 +648,21 @@ module.exports = class SelectionBarPlugin extends Plugin {
     for (const [name, shapes] of Object.entries(LINK_ICONS)) {
       addIcon(name, `<g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-width="2">${shapes}</g>`);
     }
-    this.registerEditorExtension(this.bar.extension());
+    // On phones and tablets the toolbar would cover the system's own selection menu.
+    if (Platform.isMobile) {
+      this.addCommands();
+    } else {
+      this.registerEditorExtension(this.bar.extension());
+    }
     this.registerEditorSuggest(new SlashMenu(this.app, this.bar));
+  }
+
+  // For Obsidian's mobile toolbar. Obsidian has its own commands for the formats.
+  addCommands() {
+    for (const { id, label, icon, group, run } of this.bar.actions()) {
+      if (group !== 'format') {
+        this.addCommand({ id, name: label, icon, editorCallback: (editor) => run(editor) });
+      }
+    }
   }
 };

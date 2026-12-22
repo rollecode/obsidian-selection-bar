@@ -1,7 +1,7 @@
 <h1>✏️ Selection Bar</h1>
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.3.1-7c5cfc?style=for-the-badge" alt="Version 1.3.1"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.4.0-7c5cfc?style=for-the-badge" alt="Version 1.4.0"></a>
   <img src="https://img.shields.io/badge/Obsidian-483699?style=for-the-badge&logo=obsidian&logoColor=white" alt="Obsidian">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
   <img src="https://img.shields.io/badge/dependencies-0-333333?style=for-the-badge" alt="No dependencies">
@@ -89,7 +89,11 @@ There is no index and nothing runs in the background. The picker reads the notes
 
 Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/rollecode/obsidian-selection-bar/releases/latest) into `.obsidian/plugins/selection-bar/` in your vault. Then reload Obsidian and turn on Selection Bar in Settings, Community plugins.
 
-Selection Bar is for the desktop app. Obsidian on phones has a toolbar of its own.
+### Phones and tablets
+
+Install it with [BRAT](https://github.com/TfTHacker/obsidian42-brat): add `rollecode/obsidian-selection-bar` as a beta plugin.
+
+The floating toolbar is for the desktop app, because it would cover the system's own selection menu. On phones and tablets the slash commands work the same way, and Link to note, New note and the callouts are commands that you can add to Obsidian's mobile toolbar in its settings. The note picker searches names only, to save memory.
 
 ## Development
 
